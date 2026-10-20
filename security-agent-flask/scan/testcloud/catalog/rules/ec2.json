@@ -295,7 +295,7 @@
     "description": "Snapshot {var} compartilhado com: {var}.",
     "remediation": "Valide se o compartilhamento ainda é necessário e revogue o que não for.",
     "pillar": "security",
-    "well_architected": "SEC01-BP02",
+    "well_architected": "SEC03-BP07",
     "permissions": [
       "ec2:DescribeSnapshots",
       "ec2:DescribeSnapshotAttribute"

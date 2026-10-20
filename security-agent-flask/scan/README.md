@@ -46,6 +46,9 @@ python -m testcloud.cli scan --min-severity high --fail-on high --quiet --json s
 
 # catálogo de checks e as permissões que eles exigem
 python -m testcloud.cli list-checks --permissions
+
+# status por boa prática do pilar de segurança do Well-Architected
+python -m testcloud.cli scan --compliance aws_well_architected_framework_security_pillar --html relatorio.html
 ```
 
 Códigos de saída: `0` sem bloqueio, `1` erro de execução, `2` achado igual ou acima
@@ -249,6 +252,48 @@ EBS, snapshots, NAT, Elastic IP, load balancer, DynamoDB e Lambda. Quando não h
 preço (sem permissão, ou tipo inexistente na região) o finding sai com
 `evidence.waste_estimated = false` e a descrição diz por quê, em vez de mostrar
 economia zero. São números de lista, para priorizar — não para conferir fatura.
+
+### Compliance: pilar de segurança do Well-Architected
+
+`--compliance aws_well_architected_framework_security_pillar` avalia as 57 boas
+práticas SEC01–SEC11 e acrescenta o resultado ao console, ao JSON (chave
+`compliance`) e ao HTML (tabela com link para a documentação da AWS). A lista de
+boas práticas vem do Prowler (Apache 2.0), copiada em `catalog/compliance/`
+(só acrescida de `LensVersion`, ver abaixo); o vínculo com os checks sai do campo `well_architected`
+de cada regra.
+
+| Status | Quando |
+|---|---|
+| `FAIL` | algum check mapeado gerou achado |
+| `ERROR` | sem achado, mas algum check mapeado não concluiu (permissão, API ausente) |
+| `PASS` | todos os checks mapeados rodaram sem achado |
+| `NOT_RUN` | há checks mapeados, mas `--pillars`/`--services`/`--check` os excluíram |
+| `MANUAL` | nenhum check do catálogo cobre a boa prática |
+
+O status é calculado antes do `--min-severity`, então um achado filtrado não vira
+`PASS`. Hoje o catálogo cobre 18 das 57 boas práticas; as outras 39 aparecem como
+`MANUAL`. Para cobrir uma, basta pôr o ID (`SEC05-BP02`) no `well_architected` de
+uma regra. O teste `test_real_catalog_mappings_point_to_existing_requirements`
+reprova ID digitado errado.
+
+#### Quando o Well-Architected muda
+
+O catálogo é uma cópia estática, então `wa-drift` consulta a WA Tool para saber se
+a AWS publicou uma versão nova desde a última revisão:
+
+```bash
+python -m testcloud.cli wa-drift            # sai com 2 se precisa revisar
+python -m testcloud.cli wa-drift --accept   # registra a versão atual depois de revisar
+```
+
+A versão revisada fica em `LensVersion` no JSON do catálogo. Havendo versão nova,
+`GetLensVersionDifference` diz quais perguntas mudaram (`NEW`, `UPDATED`,
+`DELETED`), e o comando lista os BPs daquela pergunta (`WellArchitectedQuestionId`)
+e as regras que apontam para eles. A diferença vem por pergunta, não por BP, e a
+lens oficial não pode ser exportada (`ExportLens` só vale para lens própria): o
+comando diz **o que** revisar, o texto novo continua na documentação da AWS.
+Exige `wellarchitected:GetLens` e `wellarchitected:GetLensVersionDifference`, já
+incluídas em `deploy/scan-role.yaml`.
 
 ### Alinhamento com o Security Hub (FSBP)
 

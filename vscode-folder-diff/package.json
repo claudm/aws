@@ -1,0 +1,128 @@
+{
+  "name": "folder-diff",
+  "displayName": "Folder Diff",
+  "description": "Compara duas pastas: arquivos diferentes, só de um lado e iguais, com diff e cópia entre os lados.",
+  "version": "0.1.0",
+  "publisher": "claudm",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "compare",
+    "folder",
+    "diff",
+    "directory"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "folderDiff.compare", "title": "Comparar pastas...", "category": "Folder Diff", "icon": "$(diff-multiple)" },
+      { "command": "folderDiff.selectForCompare", "title": "Selecionar para comparar", "category": "Folder Diff" },
+      { "command": "folderDiff.compareWithSelected", "title": "Comparar com a selecionada", "category": "Folder Diff" },
+      { "command": "folderDiff.compareWith", "title": "Comparar com pasta...", "category": "Folder Diff" },
+      { "command": "folderDiff.refresh", "title": "Atualizar", "category": "Folder Diff", "icon": "$(refresh)" },
+      { "command": "folderDiff.swap", "title": "Inverter lados", "category": "Folder Diff", "icon": "$(arrow-swap)" },
+      { "command": "folderDiff.toggleIdentical", "title": "Mostrar/ocultar iguais", "category": "Folder Diff", "icon": "$(eye)" },
+      { "command": "folderDiff.exportReport", "title": "Exportar relatório", "category": "Folder Diff", "icon": "$(output)" },
+      { "command": "folderDiff.clear", "title": "Limpar comparação", "category": "Folder Diff", "icon": "$(clear-all)" },
+      { "command": "folderDiff.openDiff", "title": "Abrir diff", "category": "Folder Diff", "icon": "$(diff)" },
+      { "command": "folderDiff.openLeft", "title": "Abrir arquivo da esquerda", "category": "Folder Diff", "icon": "$(go-to-file)" },
+      { "command": "folderDiff.openRight", "title": "Abrir arquivo da direita", "category": "Folder Diff", "icon": "$(go-to-file)" },
+      { "command": "folderDiff.copyToRight", "title": "Copiar para a direita", "category": "Folder Diff", "icon": "$(arrow-right)" },
+      { "command": "folderDiff.copyToLeft", "title": "Copiar para a esquerda", "category": "Folder Diff", "icon": "$(arrow-left)" },
+      { "command": "folderDiff.delete", "title": "Apagar", "category": "Folder Diff", "icon": "$(trash)" }
+    ],
+    "views": {
+      "explorer": [
+        { "id": "folderDiff.results", "name": "Comparar Pastas", "icon": "$(diff-multiple)" }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "folderDiff.results",
+        "contents": "Nenhuma comparação ativa.\n[Comparar pastas...](command:folderDiff.compare)\nOu clique com o botão direito numa pasta do Explorer e use **Selecionar para comparar**."
+      }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "folderDiff.compare", "when": "view == folderDiff.results", "group": "navigation@1" },
+        { "command": "folderDiff.refresh", "when": "view == folderDiff.results && folderDiff.active", "group": "navigation@2" },
+        { "command": "folderDiff.swap", "when": "view == folderDiff.results && folderDiff.active", "group": "navigation@3" },
+        { "command": "folderDiff.toggleIdentical", "when": "view == folderDiff.results && folderDiff.active", "group": "navigation@4" },
+        { "command": "folderDiff.exportReport", "when": "view == folderDiff.results && folderDiff.active", "group": "more@1" },
+        { "command": "folderDiff.clear", "when": "view == folderDiff.results && folderDiff.active", "group": "more@2" }
+      ],
+      "view/item/context": [
+        { "command": "folderDiff.openDiff", "when": "view == folderDiff.results && viewItem =~ /^(diff|same)-file$/", "group": "inline@1" },
+        { "command": "folderDiff.copyToRight", "when": "view == folderDiff.results && viewItem =~ /^(diff|left)-/", "group": "inline@2" },
+        { "command": "folderDiff.copyToLeft", "when": "view == folderDiff.results && viewItem =~ /^(diff|right)-/", "group": "inline@3" },
+        { "command": "folderDiff.openDiff", "when": "view == folderDiff.results && viewItem =~ /^(diff|same)-file$/", "group": "1_open@1" },
+        { "command": "folderDiff.openLeft", "when": "view == folderDiff.results && viewItem =~ /^(diff|same|left)-file$/", "group": "1_open@2" },
+        { "command": "folderDiff.openRight", "when": "view == folderDiff.results && viewItem =~ /^(diff|same|right)-file$/", "group": "1_open@3" },
+        { "command": "folderDiff.copyToRight", "when": "view == folderDiff.results && viewItem =~ /^(diff|left)-/", "group": "2_copy@1" },
+        { "command": "folderDiff.copyToLeft", "when": "view == folderDiff.results && viewItem =~ /^(diff|right)-/", "group": "2_copy@2" },
+        { "command": "folderDiff.delete", "when": "view == folderDiff.results && viewItem =~ /^(left|right)-/", "group": "3_danger@1" }
+      ],
+      "explorer/context": [
+        { "command": "folderDiff.selectForCompare", "when": "explorerResourceIsFolder", "group": "3_compare@10" },
+        { "command": "folderDiff.compareWithSelected", "when": "explorerResourceIsFolder && folderDiff.hasSelection", "group": "3_compare@11" },
+        { "command": "folderDiff.compareWith", "when": "explorerResourceIsFolder", "group": "3_compare@12" }
+      ],
+      "commandPalette": [
+        { "command": "folderDiff.selectForCompare", "when": "false" },
+        { "command": "folderDiff.compareWithSelected", "when": "false" },
+        { "command": "folderDiff.compareWith", "when": "false" },
+        { "command": "folderDiff.openDiff", "when": "false" },
+        { "command": "folderDiff.openLeft", "when": "false" },
+        { "command": "folderDiff.openRight", "when": "false" },
+        { "command": "folderDiff.copyToRight", "when": "false" },
+        { "command": "folderDiff.copyToLeft", "when": "false" },
+        { "command": "folderDiff.delete", "when": "false" },
+        { "command": "folderDiff.refresh", "when": "folderDiff.active" },
+        { "command": "folderDiff.swap", "when": "folderDiff.active" },
+        { "command": "folderDiff.toggleIdentical", "when": "folderDiff.active" },
+        { "command": "folderDiff.exportReport", "when": "folderDiff.active" },
+        { "command": "folderDiff.clear", "when": "folderDiff.active" }
+      ]
+    },
+    "configuration": {
+      "title": "Folder Diff",
+      "properties": {
+        "folderDiff.exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["**/.git", "**/node_modules", "**/.DS_Store", "**/Thumbs.db"],
+          "description": "Padrões glob (relativos à raiz comparada) ignorados nos dois lados. Suporta *, ** e ?."
+        },
+        "folderDiff.ignoreLineEndings": {
+          "type": "boolean",
+          "default": true,
+          "description": "Considera iguais arquivos de texto que só diferem em CRLF/LF."
+        },
+        "folderDiff.ignoreWhitespace": {
+          "type": "boolean",
+          "default": false,
+          "description": "Ignora espaços em branco no fim das linhas e linhas em branco extras no fim do arquivo."
+        },
+        "folderDiff.showIdentical": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mostra também os arquivos iguais."
+        },
+        "folderDiff.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refaz a comparação quando arquivos mudam em qualquer um dos lados."
+        },
+        "folderDiff.confirmCopy": {
+          "type": "boolean",
+          "default": true,
+          "description": "Pede confirmação antes de sobrescrever um arquivo ao copiar."
+        }
+      }
+    }
+  }
+}

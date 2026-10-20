@@ -18,4 +18,4 @@ include = ["testcloud*"]
 
 # As regras dos checks dinâmicos são JSON e precisam ir junto com o código.
 [tool.setuptools.package-data]
-testcloud = ["catalog/rules/*.json"]
+testcloud = ["catalog/rules/*.json", "catalog/compliance/*.json"]

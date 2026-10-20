@@ -9,6 +9,7 @@ from typing import List
 
 from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 
+from . import compliance, wa_drift
 from .context import SessionFactory
 from .engine import Scanner
 from .models import Severity
@@ -40,6 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--split-json", dest="split_json_dir", help="salva o resultado quebrado em múltiplos JSONs por serviço neste diretório")
     scan.add_argument("--html", dest="html_path", help="gera relatório HTML")
     scan.add_argument("--csv", dest="csv_path", help="exporta findings em CSV")
+    scan.add_argument(
+        "--compliance",
+        choices=compliance.available(),
+        help="avalia o resultado contra um framework (console, JSON e HTML)",
+    )
     scan.add_argument("--all", action="store_true", help="imprime todos os achados no console")
     scan.add_argument("--quiet", action="store_true", help="não imprime o relatório no console")
     scan.add_argument("--progress", action="store_true", help="mostra progresso em stderr")
@@ -55,6 +61,16 @@ def build_parser() -> argparse.ArgumentParser:
     lst.add_argument("--pillars", nargs="+")
     lst.add_argument("--services", nargs="+")
     lst.add_argument("--permissions", action="store_true", help="mostra as permissões IAM exigidas")
+
+    drift = sub.add_parser("wa-drift", help="verifica se o Well-Architected mudou desde a revisão do catálogo")
+    drift.add_argument("--profile", help="perfil do ~/.aws/config")
+    drift.add_argument("--role-arn", help="role a assumir")
+    drift.add_argument("--external-id", help="ExternalId exigido pela trust policy")
+    drift.add_argument("--region", default="us-east-1", help="região da WA Tool (padrão: us-east-1)")
+    drift.add_argument("--framework", choices=compliance.available(),
+                       default="aws_well_architected_framework_security_pillar")
+    drift.add_argument("--accept", action="store_true",
+                       help="registra a versão atual no catálogo (depois de revisar as regras)")
     return p
 
 
@@ -114,6 +130,10 @@ def cmd_scan(args) -> int:
     if args.progress:
         print("", file=sys.stderr)
 
+    # Antes do --min-severity: um achado filtrado não pode virar PASS.
+    if args.compliance:
+        result.compliance = compliance.evaluate(result, all_checks(), args.compliance)
+
     floor = Severity(args.min_severity)
     result.findings = [f for f in result.findings if f.severity.weight >= floor.weight]
 
@@ -140,12 +160,35 @@ def cmd_scan(args) -> int:
     return 0
 
 
+def cmd_wa_drift(args) -> int:
+    factory = SessionFactory(profile=args.profile, role_arn=args.role_arn, external_id=args.external_id)
+    try:
+        wa = factory.new_session(args.region).client("wellarchitected")
+        if args.accept:
+            version = wa_drift.latest_version(wa)
+            wa_drift.accept(args.framework, version)
+            print(f"Catálogo {args.framework} registrado na versão {version}.")
+            return 0
+        report = wa_drift.check(wa, args.framework, all_checks())
+    except NoCredentialsError:
+        print("Credenciais AWS não encontradas. Configure um profile ou use --role-arn.", file=sys.stderr)
+        return 1
+    except (ClientError, BotoCoreError) as exc:
+        print(f"Falha ao consultar a WA Tool: {exc}", file=sys.stderr)
+        return 1
+    print(wa_drift.render(report))
+    # 2 = precisa revisar (catálogo sem versão ou desatualizado), útil em CI.
+    return 0 if report["base"] == report["latest"] else 2
+
+
 def main(argv: List[str] = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "scan":
         return cmd_scan(args)
     if args.command == "list-checks":
         return cmd_list(args)
+    if args.command == "wa-drift":
+        return cmd_wa_drift(args)
     return 1
 
 

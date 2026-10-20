@@ -8,7 +8,7 @@ import io
 import json
 import os
 import sys
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from .models import Finding, Pillar, ScanResult, Severity
 
@@ -20,6 +20,9 @@ COLORS = {
     Severity.INFO: "\033[90m",
 }
 RESET = "\033[0m"
+COMPLIANCE_LABEL = {
+    "FAIL": "FALHA", "ERROR": "ERRO", "PASS": "OK", "NOT_RUN": "NÃO RODOU", "MANUAL": "MANUAL",
+}
 DIM = "\033[2m"
 BOLD = "\033[1m"
 
@@ -78,6 +81,18 @@ def render_console(result: ScanResult, limit: int = 40, show_all: bool = False) 
 
     if not show_all and len(ordered) > limit:
         out.write(f"  ... mais {len(ordered) - limit} achados. Use --all ou exporte para JSON/HTML.\n\n")
+
+    if result.compliance:
+        comp = result.compliance
+        out.write(c(comp["title"], BOLD) + "\n  ")
+        out.write("  ".join(f"{COMPLIANCE_LABEL[k]} {v}" for k, v in comp["summary"].items()) + "\n")
+        for r in comp["requirements"]:
+            if show_all or r["status"] in ("FAIL", "ERROR"):
+                extra = f"  ({r['findings']} achados)" if r["findings"] else ""
+                out.write(f"  {COMPLIANCE_LABEL[r['status']]:<9} {r['name']}{extra}\n")
+        if not show_all:
+            out.write("  Só FALHA e ERRO. Use --all para ver todos os requisitos.\n")
+        out.write("\n")
 
     if result.errors:
         by_code: Dict[str, int] = {}
@@ -209,6 +224,15 @@ pre {
   overflow-x: auto; font-size: 12px; margin: 8px 0 0;
 }
 .empty { color: var(--muted); font-style: italic; }
+.comp { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--rule); font-size: 13.5px; }
+.comp th, .comp td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.comp th { font-weight: 600; font-size: 12.5px; color: var(--muted); }
+.comp td a { color: inherit; }
+.st { font-weight: 600; white-space: nowrap; }
+.st.FAIL { color: var(--critical); }
+.st.ERROR { color: var(--high); }
+.st.PASS { color: #2d7a46; }
+.st.NOT_RUN, .st.MANUAL { color: var(--muted); }
 footer { border-top: 1px solid var(--rule); padding-top: 16px; color: var(--muted); font-size: 12.5px; }
 @media (max-width: 620px) {
   .summary { gap: 18px; }
@@ -244,6 +268,29 @@ def _finding_html(f: Finding) -> str:
     </article>"""
 
 
+def _compliance_html(comp: Dict[str, Any]) -> str:
+    e = html.escape
+    summary = " · ".join(f"{COMPLIANCE_LABEL[k]} {v}" for k, v in comp["summary"].items())
+    rows = []
+    for r in comp["requirements"]:
+        name = f'<a href="{e(r["url"])}">{e(r["name"])}</a>' if r["url"] else e(r["name"])
+        checks = ", ".join(
+            f"<code>{e(c)}</code>" + (f" ({r['failed_checks'][c]})" if c in r["failed_checks"] else "")
+            for c in r["checks"]
+        ) or '<span class="empty">sem check automático</span>'
+        rows.append(
+            f'<tr><td class="st {r["status"]}">{COMPLIANCE_LABEL[r["status"]]}</td>'
+            f"<td>{name}</td><td>{e(r['level_of_risk'])}</td><td>{checks}</td></tr>"
+        )
+    return (
+        f"<section><h2>{e(comp['title'])}</h2>"
+        f'<p class="section-note">{e(summary)}. MANUAL = requisito sem check automático no catálogo; '
+        "o número entre parênteses é a quantidade de achados.</p>"
+        '<table class="comp"><thead><tr><th>Status</th><th>Boa prática</th><th>Risco</th>'
+        f"<th>Checks</th></tr></thead><tbody>{''.join(rows)}</tbody></table></section>"
+    )
+
+
 def render_html(result: ScanResult) -> str:
     e = html.escape
     counts = result.counts_by_severity()
@@ -275,6 +322,9 @@ def render_html(result: ScanResult) -> str:
             f"<section><h2>{e(pillar.label)} — {len(group)}</h2>"
             f'<p class="section-note">{e(notes[pillar])}{extra}</p>{body}</section>'
         )
+
+    if result.compliance:
+        sections.append(_compliance_html(result.compliance))
 
     errors_html = ""
     if result.errors:

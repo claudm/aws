@@ -138,6 +138,8 @@ Resources:
                   - states:ListStateMachines
                   - wafv2:GetLoggingConfiguration
                   - wafv2:ListWebACLs
+                  - wellarchitected:GetLens
+                  - wellarchitected:GetLensVersionDifference
                 Resource: "*"
               - Sid: NeverReadObjectData
                 Effect: Deny

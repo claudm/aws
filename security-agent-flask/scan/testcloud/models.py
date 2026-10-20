@@ -146,6 +146,7 @@ class ScanResult:
     findings: List[Finding] = dataclasses.field(default_factory=list)
     errors: List[CheckError] = dataclasses.field(default_factory=list)
     checks_run: List[str] = dataclasses.field(default_factory=list)
+    compliance: Optional[Dict[str, Any]] = None
 
     def by_pillar(self, pillar: Pillar) -> List[Finding]:
         return [f for f in self.findings if f.pillar is pillar]
@@ -186,4 +187,5 @@ class ScanResult:
             "counts_by_severity": self.counts_by_severity(),
             "findings": [f.to_dict() for f in sorted(self.findings, key=lambda x: x.sort_key)],
             "errors": [e.to_dict() for e in self.errors],
+            **({"compliance": self.compliance} if self.compliance else {}),
         }

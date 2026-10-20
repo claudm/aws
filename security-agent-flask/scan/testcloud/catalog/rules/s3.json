@@ -2,7 +2,7 @@
   "S3.ACCOUNT_PUBLIC_ACCESS_BLOCK": {
     "title": "Block Public Access não está ativo no nível da conta",
     "severity": "high",
-    "well_architected": "SEC01-BP02",
+    "well_architected": "SEC03-BP07",
     "description": "Sem o bloqueio no nível da conta, qualquer bucket novo pode ser exposto publicamente por ACL ou policy. Flags desligadas: {var}.",
     "remediation": "S3 > Block Public Access settings for this account > ative as 4 opções. Faça antes um inventário de buckets que servem conteúdo público via CloudFront/OAC.",
     "exposure": [
@@ -36,7 +36,7 @@
   "S3.BUCKET_PUBLIC": {
     "title": "Bucket '{var}' está público",
     "severity": "critical",
-    "well_architected": "SEC01-BP02",
+    "well_architected": "SEC03-BP07",
     "description": "O bucket é acessível publicamente via {var}.",
     "remediation": "Se for hosting estático, mantenha o bucket privado e sirva por CloudFront com Origin Access Control. Caso contrário, ative o Block Public Access no bucket.",
     "evaluate": {
@@ -70,7 +70,7 @@
   "S3.BUCKET_PUBLIC_ACCESS_BLOCK": {
     "title": "Bucket '{var}' sem Block Public Access completo",
     "severity": "medium",
-    "well_architected": "SEC01-BP02",
+    "well_architected": "SEC03-BP07",
     "description": "Flags ausentes: {var}. O bucket pode ser exposto por engano.",
     "remediation": "Ative as 4 flags no bucket, ou aplique o bloqueio no nível da conta.",
     "evaluate": {
